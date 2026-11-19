@@ -1,7 +1,7 @@
 """Reliability eval: run every sample input through the generator and report.
 
     python -m src.evaluate                                  # default model
-    python -m src.evaluate --models llama-3.3-70b-versatile llama-3.1-8b-instant
+    python -m src.evaluate --models openai/gpt-oss-120b openai/gpt-oss-20b
     python -m src.evaluate --repeats 3 --out outputs/eval_report.md
 
 Metrics per model:

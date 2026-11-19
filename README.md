@@ -1,4 +1,6 @@
-# AI Engineering Challenge – Group 2: Scenario Writer
+# Scenario Writer: LLM Workplace-Simulation Generator
+
+> Built for the AI Engineering Challenge (Group 2) · schema-validated, self-correcting generation · 37 offline tests
 
 [![CI](https://github.com/Diksha159457/Ai-scenario-writer/actions/workflows/ci.yml/badge.svg)](https://github.com/Diksha159457/Ai-scenario-writer/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue)
@@ -220,7 +222,7 @@ Helps validate:
 
 ## LLM Model
 
-* `llama-3.3-70b-versatile`
+* `openai/gpt-oss-120b` (default; override with `SCENARIO_MODEL`)
 
 ---
 
@@ -369,7 +371,7 @@ A scripted fake LLM drives the retry loop through every path: first-try success,
 
 ```bash
 export GROQ_API_KEY=gsk_...
-python -m src.evaluate --models llama-3.3-70b-versatile llama-3.1-8b-instant --repeats 2 \
+python -m src.evaluate --models openai/gpt-oss-120b openai/gpt-oss-20b --repeats 2 \
   --out outputs/eval_report.md
 ```
 
@@ -392,7 +394,7 @@ You can also trigger it from the **Actions → Reliability eval** tab (needs a `
 ## Clone Repository
 
 ```bash
-git clone https://github.com/Diksha159457/ai_challenge_group2.git
+git clone https://github.com/Diksha159457/Ai-scenario-writer.git
 ```
 
 ---

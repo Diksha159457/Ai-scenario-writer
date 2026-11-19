@@ -25,7 +25,7 @@ except ImportError:  # pragma: no cover - script mode (python src/run_demo.py)
     from schemas import ScenarioInput, ScenarioOutput
 
 
-MODEL_NAME = os.getenv("SCENARIO_MODEL", "llama-3.3-70b-versatile")
+MODEL_NAME = os.getenv("SCENARIO_MODEL", "openai/gpt-oss-120b")
 MAX_RETRIES = 3
 
 
