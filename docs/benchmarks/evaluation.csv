@@ -1,0 +1,9 @@
+Model,Language,Skill,Valid,Clean,Latency (s),Attempts,Tokens,Estimated USD
+openai/gpt-oss-120b,en,asking_clarifying_questions,True,True,2.8274525000015274,1,2532,0.00135084
+openai/gpt-oss-120b,en,receiving_feedback,True,True,2.385401791019831,1,2553,0.00136689
+openai/gpt-oss-120b,hi,customer_handling,True,True,2.8485791670391336,1,2608,0.00140556
+openai/gpt-oss-120b,hi,basic_office_communication,True,True,2.8243652910459787,1,2731,0.0014921300000000001
+openai/gpt-oss-20b,en,asking_clarifying_questions,True,True,2.170504958019592,1,2292,0.00060168
+openai/gpt-oss-20b,en,receiving_feedback,True,True,3.082403375010472,1,2198,0.0005684100000000001
+openai/gpt-oss-20b,hi,customer_handling,True,True,2.0509945420199074,1,2473,0.00066722
+openai/gpt-oss-20b,hi,basic_office_communication,True,True,2.8330644160159864,1,2492,0.0006736800000000001
