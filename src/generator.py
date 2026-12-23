@@ -44,6 +44,7 @@ def get_client():
     if not api_key:
         raise ScenarioGenerationError("GROQ_API_KEY is not set.")
     from groq import Groq
+
     return Groq(api_key=api_key)
 
 
