@@ -39,6 +39,15 @@ class Completion(Protocol):
     def __call__(self, *, system: str, user: str, model: str) -> str: ...
 
 
+class CompletionText(str):
+    """Text with optional provider-reported usage."""
+
+    def __new__(cls, text, usage=None):
+        obj = super().__new__(cls, text)
+        obj.usage = usage
+        return obj
+
+
 def get_client():
     api_key = os.getenv("GROQ_API_KEY")
     if not api_key:
@@ -58,7 +67,7 @@ def groq_completion(client=None, temperature: float = 0.4) -> Completion:
             response_format={"type": "json_object"},
             messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
         )
-        return (response.choices[0].message.content or "").strip()
+        return CompletionText((response.choices[0].message.content or "").strip(), getattr(response, "usage", None))
 
     return _complete
 
@@ -123,6 +132,13 @@ class GenerationReport:
     attempts: list[Attempt] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     elapsed_s: float | None = None
+    input_tokens: int = 0
+    output_tokens: int = 0
+    usage_responses: int = 0
+
+    @property
+    def usage_complete(self) -> bool:
+        return bool(self.attempts) and self.usage_responses == len(self.attempts)
 
     @property
     def ok(self) -> bool:
@@ -167,6 +183,11 @@ def generate_with_report(
             if attempt_no < max_retries - 1:
                 sleep(min(2**attempt_no, 8))
             continue
+        usage = getattr(raw, "usage", None)
+        if usage is not None and usage.prompt_tokens is not None and usage.completion_tokens is not None:
+            report.input_tokens += usage.prompt_tokens
+            report.output_tokens += usage.completion_tokens
+            report.usage_responses += 1
         latency = clock() - start
 
         try:

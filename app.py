@@ -1,10 +1,16 @@
 import json
+import os
+import sqlite3
 
 import streamlit as st
 from pydantic import ValidationError
 
-from src.generator import generate_scenario
+from analytics_view import heading, language_label, render_analytics
+from src.analytics import AnalyticsStore
+from src.generator import MODEL_NAME, ScenarioGenerationError, generate_with_report
+from src.metrics import estimate_cost
 from src.schemas import ScenarioInput
+from studio_pages import render_experiment
 
 HIGH_WAGE_SKILLS = [
     "asking_clarifying_questions",
@@ -24,7 +30,7 @@ LOW_WAGE_SKILLS = [
 
 
 st.set_page_config(
-    page_title="Scenario Writer",
+    page_title="Scenario Studio",
     page_icon="🧩",
     layout="wide",
 )
@@ -34,31 +40,23 @@ def apply_styles() -> None:
     st.markdown(
         """
         <style>
-        .stApp {
-            background:
-                radial-gradient(circle at 0% 0%, rgba(241, 199, 122, 0.16), transparent 24%),
-                radial-gradient(circle at 100% 0%, rgba(102, 168, 255, 0.14), transparent 26%),
-                linear-gradient(180deg, #f5efe5 0%, #faf8f4 46%, #eef4fa 100%);
-        }
-        .block-container {
-            padding-top: 1.2rem;
-            padding-bottom: 2rem;
-        }
-        h3 {
-            color: #132238 !important;
-            font-weight: 800 !important;
-        }
-        label, .stSelectbox label, .stTextInput label {
-            color: #1f2f46 !important;
-            font-weight: 700 !important;
-        }
-        .stCheckbox label {
-            color: #1f2f46 !important;
-            font-weight: 600 !important;
-        }
-        [data-testid="stMarkdownContainer"] p {
-            color: #31435d;
-        }
+        .stApp { background: #f5f7fb; color: #17243a; }
+        .block-container { padding-top: 3.8rem; padding-bottom: 3rem; max-width: 1440px; }
+        [data-testid="stHeader"] { background: #f5f7fb; }
+        [data-testid="stSidebar"] { border-right: 1px solid #dce3ed; }
+        [data-testid="stMetric"] { background: #ffffff; border: 1px solid #dce3ed;
+            border-radius: 14px; padding: 1rem; min-height: 96px; }
+        [data-testid="stMetricValue"] { color: #14243a; }
+        [data-testid="stMetricLabel"] { color: #46566d; }
+        [data-testid="stVerticalBlockBorderWrapper"] { border-radius: 14px; }
+        [data-testid="stMetric"] { transition: border-color .15s ease; }
+        [data-testid="stMetric"]:hover { border-color: #087e83; }
+        h2 { font-size: 1.3rem !important; }
+        h3 { font-size: 1.15rem !important; }
+        .studio-kicker { color: #087e83; font-size: .75rem; font-weight: 800; letter-spacing: .12em; }
+        .studio-title { font-size: 2rem; font-weight: 800; color: #14243a; margin: .3rem 0; }
+        .studio-subtitle { color: #52647b; margin-bottom: 1.4rem; }
+        @media (max-width: 700px) { .hero-grid, .metric-strip { grid-template-columns: 1fr !important; } }
         .hero {
             padding: 1.9rem;
             border-radius: 28px;
@@ -205,29 +203,10 @@ def apply_styles() -> None:
 
 
 def render_header() -> None:
-    st.markdown(
-        """
-        <div class="hero">
-            <div class="hero-grid">
-                <div>
-                    <h1>Scenario Writer</h1>
-                    <p>
-                        A recruiter-friendly UI for generating structured workplace practice scenarios
-                        from learner profile, milestone, skill target, and language preference.
-                    </p>
-                </div>
-                <div class="hero-panel">
-                    <small>Demo Focus</small>
-                    <strong>Structured + Personalized + Explainable</strong>
-                    <span>
-                        Show how one learner profile becomes one clear workplace scenario with
-                        context, tension, strategy options, and evaluation criteria.
-                    </span>
-                </div>
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    heading(
+        "WORKSPACE / GENERATION",
+        "Scenario Playground",
+        "Create structured workplace practice scenarios in English or Hindi.",
     )
 
 
@@ -271,7 +250,7 @@ def render_scene(result: dict) -> None:
 def render_characters(result: dict) -> None:
     st.markdown('<div class="section-title">Characters</div>', unsafe_allow_html=True)
     cols = st.columns(len(result["characters"]))
-    for col, character in zip(cols, result["characters"]):
+    for col, character in zip(cols, result["characters"], strict=True):
         col.markdown(
             f"""
             <div class="soft-card">
@@ -326,10 +305,10 @@ def render_rubric(result: dict) -> None:
         "strategy": "♟️",
         "outcome": "🎯",
     }
-    for left, right in zip(rubric_items[::2], rubric_items[1::2] + [None] * (len(rubric_items) % 2)):
+    for left, right in zip(rubric_items[::2], rubric_items[1::2] + [None] * (len(rubric_items) % 2), strict=True):
         cols = st.columns(2)
         pairs = [left, right]
-        for col, pair in zip(cols, pairs):
+        for col, pair in zip(cols, pairs, strict=True):
             if pair is None:
                 continue
             axis_name, axis = pair
@@ -405,20 +384,48 @@ def build_payload(icp_type: str, milestone_code: str, skill_target: str, languag
 
 def generate_validated_scenario(payload: dict) -> tuple[dict, dict]:
     validated_payload = ScenarioInput.model_validate(payload)
-    scenario = generate_scenario(validated_payload.model_dump())  # pass dict
-    return scenario.model_dump(), validated_payload.model_dump()
+    report = generate_with_report(validated_payload)
+    try:
+        get_store().record(report, MODEL_NAME, validated_payload.language, estimate_cost(report, MODEL_NAME))
+    except (OSError, sqlite3.Error):
+        st.warning("Analytics storage unavailable; this generation was not recorded.")
+    if not report.ok:
+        raise ScenarioGenerationError("Generation failed after the configured attempts.")
+    if report.warnings:
+        st.warning("Generated output has quality warnings.")
+    return report.scenario.model_dump(), validated_payload.model_dump()
+
+
+def get_store():
+    return AnalyticsStore(os.getenv("SCENARIO_ANALYTICS_DB", "outputs/analytics.sqlite3"))
 
 
 def main() -> None:
     apply_styles()
-    render_header()
+    st.sidebar.title("Scenario Studio")
+    st.sidebar.caption("LLM generation & reliability")
+    page = st.sidebar.radio("Workspace", ["Scenario Playground", "Analytics", "Model Arena", "Evaluation Lab"])
+    st.sidebar.divider()
+    st.sidebar.caption("Structured outputs · English / Hindi")
+    if page in ("Model Arena", "Evaluation Lab"):
+        render_experiment(get_store(), benchmark=page == "Evaluation Lab")
+        return
+    if page == "Analytics":
+        try:
+            render_analytics(get_store())
+        except (OSError, sqlite3.Error):
+            st.error("Analytics storage is unavailable.")
+        return
 
+    render_header()
     left, right = st.columns([0.95, 1.65], gap="large")
 
     with left:
         st.markdown("### Input")
-        with st.form("scenario_form"):
-            icp_type = st.selectbox("ICP Type", ["high_wage", "low_wage"])
+        with st.container(border=True):
+            icp_type = st.selectbox(
+                "Learner profile", ["high_wage", "low_wage"], format_func=lambda v: v.replace("_", " ").title()
+            )
             milestone_code = st.selectbox(
                 "Milestone Code",
                 ["M01", "M02", "M03", "M04", "M05", "M06", "M07"],
@@ -426,22 +433,23 @@ def main() -> None:
             skill_options = HIGH_WAGE_SKILLS if icp_type == "high_wage" else LOW_WAGE_SKILLS
             default_skill = "stakeholder_communication" if icp_type == "high_wage" else "problem_reporting"
             default_index = skill_options.index(default_skill) if default_skill in skill_options else 0
-            skill_target = st.selectbox("Skill Target", skill_options, index=default_index)
-            language = st.selectbox("Primary Language", ["en", "hi"])
-            submitted = st.form_submit_button("Generate Scenario", use_container_width=True)
+            skill_target = st.selectbox(
+                "Skill Target", skill_options, index=default_index, format_func=lambda v: v.replace("_", " ").title()
+            )
+            language = st.selectbox("Primary Language", ["en", "hi"], format_func=language_label)
+            submitted = st.button("Generate Scenario", use_container_width=True, type="primary")
 
         payload = build_payload(icp_type, milestone_code, skill_target, language)
 
-        st.markdown("### Input Preview")
-        st.code(json.dumps(payload, indent=2), language="json")
+        with st.expander("Inspect request JSON"):
+            st.code(json.dumps(payload, indent=2), language="json")
 
         st.markdown(
             """
             <div class="soft-card">
-                <div class="section-title">How To Present This</div>
+                <div class="section-title">Scenario configuration</div>
                 <div class="input-note">
-                    Pick one learner profile, generate the scenario, then explain how the setting,
-                    characters, opening tension, and strategy options reflect the chosen ICP and skill target.
+                    Choose a learner profile and skill target to generate a structured practice scenario.
                 </div>
             </div>
             """,
@@ -456,13 +464,17 @@ def main() -> None:
                     result, validated_payload = generate_validated_scenario(payload)
 
                 st.success("Scenario generated successfully.")
-                render_result_view(result, validated_payload)
+                st.session_state["playground_result"] = (result, validated_payload)
 
             except ValidationError as error:
                 st.error(f"Input validation failed: {error}")
-            except Exception as error:
-                st.error(f"Scenario generation failed: {error}")
-        else:
+            except Exception:
+                st.error("Scenario generation failed. Check provider configuration.")
+        if "playground_result" in st.session_state:
+            result, validated_payload = st.session_state["playground_result"]
+            st.caption("Last successful generation · configuration shown below")
+            render_result_view(result, validated_payload)
+        elif not submitted:
             st.info("Fill in the form and click Generate Scenario to preview the UI.")
 
 
