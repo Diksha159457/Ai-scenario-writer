@@ -213,3 +213,11 @@ def test_eval_harness_reports_rates():
     assert summary.first_try == 0.0 and summary.final == 1.0 and summary.avg_tries == 2.0
     assert summary.failures["schema"] == len(samples)
     assert "`fake-model`" in to_markdown([summary])
+
+
+def test_elapsed_includes_backoff():
+    now = [0.0]
+    def sleep(seconds):
+        now[0] += seconds
+    report = generate_with_report(EN_INPUT, completion=ScriptedLLM(TimeoutError("slow"), VALID_EN), sleep=sleep, clock=lambda: now[0])
+    assert report.ok and report.total_latency_s == 1.0

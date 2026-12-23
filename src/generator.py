@@ -40,11 +40,10 @@ class Completion(Protocol):
 
 
 def get_client():
-    from groq import Groq
-
     api_key = os.getenv("GROQ_API_KEY")
     if not api_key:
         raise ScenarioGenerationError("GROQ_API_KEY is not set.")
+    from groq import Groq
     return Groq(api_key=api_key)
 
 
@@ -122,6 +121,7 @@ class GenerationReport:
     scenario: ScenarioOutput | None
     attempts: list[Attempt] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    elapsed_s: float | None = None
 
     @property
     def ok(self) -> bool:
@@ -129,7 +129,7 @@ class GenerationReport:
 
     @property
     def total_latency_s(self) -> float:
-        return sum(a.latency_s for a in self.attempts)
+        return self.elapsed_s if self.elapsed_s is not None else sum(a.latency_s for a in self.attempts)
 
 
 def generate_with_report(
@@ -148,6 +148,7 @@ def generate_with_report(
     errors do. If only quality issues remain on the final attempt, the scenario is
     returned with ``warnings`` instead of failing outright.
     """
+    started = clock()
     request = payload if isinstance(payload, ScenarioInput) else ScenarioInput.model_validate(payload)
     completion = completion or groq_completion()
     system = build_system_prompt()
@@ -188,10 +189,12 @@ def generate_with_report(
 
         report.attempts.append(Attempt(True, latency_s=latency))
         report.scenario = scenario
+        report.elapsed_s = clock() - started
         return report
 
     if best_with_warnings:
         report.scenario, report.warnings = best_with_warnings
+    report.elapsed_s = clock() - started
     return report
 
 

@@ -504,3 +504,7 @@ If you found this project useful:
 * Fork the project
 * Share feedback
 * Contribute improvements
+
+## Upgrade verification
+
+Local offline run: 38 passed. End-to-end generation timing now includes retry backoff and validation; missing API key is checked before importing the provider SDK. Live model metrics remain unverified.
