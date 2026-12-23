@@ -1,5 +1,6 @@
 # Scenario Studio — AI Scenario Writer 2.0
 
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Streamlit-FF4B4B)](https://scenario-studio-diksha.streamlit.app/)
 [![CI](https://github.com/Diksha159457/Ai-scenario-writer/actions/workflows/ci.yml/badge.svg)](https://github.com/Diksha159457/Ai-scenario-writer/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-blue) ![Tests](https://img.shields.io/badge/local_tests-42_passed-green)
 
@@ -151,3 +152,54 @@ Docker execution and hosted deployment are not yet verified. Restrict access bef
 ## Author
 
 Diksha Shahi · [GitHub](https://github.com/Diksha159457)
+
+---
+
+## Live Application
+
+**[Launch Scenario Studio](https://scenario-studio-diksha.streamlit.app/)**
+
+Deployed on Streamlit Community Cloud.
+
+The application supports bilingual scenario generation,
+LLM benchmarking, inference observability, and automated
+output validation.
+
+## Application Screenshots
+
+### 1. Performance Analytics
+
+Monitor generation reliability, latency, token consumption,
+schema validity, and estimated inference costs.
+
+![Performance Analytics](docs/screenshots/analytics.png)
+
+### 2. Retry and Failure Analysis
+
+Inspect retry recovery, provider failures, schema rejection,
+and historical generation telemetry.
+
+![Retry Analysis](docs/screenshots/retry-analysis.png)
+
+### 3. Model Arena
+
+Compare GPT-OSS 120B and GPT-OSS 20B using identical
+scenario inputs.
+
+![Model Arena](docs/screenshots/model-arena.png)
+
+![Model Comparison Results](docs/screenshots/arena-details.png)
+
+### 4. Evaluation Lab
+
+Run controlled bilingual evaluations and compare model
+reliability, latency, token consumption, and estimated costs.
+
+![Evaluation Lab](docs/screenshots/evaluation-lab.png)
+
+![Evaluation Results](docs/screenshots/evaluation-results.png)
+
+> Screenshots represent recorded development benchmarks.
+> Schema validity and automated quality checks do not
+> establish human-rated semantic accuracy.
+
